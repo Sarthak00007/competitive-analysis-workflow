@@ -1,0 +1,93 @@
+{
+  "id": "competitiveAnal1",
+  "name": "Competitive Analysis",
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "Analysis requested",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "webhookId": "competitive-analysis",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "competitive-analysis",
+        "authentication": "jwtAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "jwtAuth": { "id": "webhookToken0001", "name": "Webhook token check" }
+      }
+    },
+    {
+      "id": "report-running",
+      "name": "Report running",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/internal/analyses/{{ $json.body.analysis_id }}/events",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'running', execution_id: $execution.id }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "workflowSecret01", "name": "Workflow secret" }
+      }
+    },
+    {
+      "id": "not-implemented",
+      "name": "Research",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [440, 0],
+      "parameters": { "errorMessage": "Research steps are not implemented yet" }
+    },
+    {
+      "id": "error-trigger",
+      "name": "Any step failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 240],
+      "parameters": {}
+    },
+    {
+      "id": "report-failure",
+      "name": "Report failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 240],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/internal/executions/{{ $json.execution.id }}/failed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error: $json.execution.lastNodeExecuted + ': ' + $json.execution.error.message }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "workflowSecret01", "name": "Workflow secret" }
+      }
+    }
+  ],
+  "connections": {
+    "Analysis requested": { "main": [[{ "node": "Report running", "type": "main", "index": 0 }]] },
+    "Report running": { "main": [[{ "node": "Research", "type": "main", "index": 0 }]] },
+    "Any step failed": { "main": [[{ "node": "Report failure", "type": "main", "index": 0 }]] }
+  }
+}

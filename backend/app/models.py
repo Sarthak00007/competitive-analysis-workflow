@@ -2,8 +2,10 @@
 
 import uuid
 from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import DateTime, String
+from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -11,6 +13,13 @@ from app.db import Base
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+class AnalysisStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
 
 
 class Customer(Base):
@@ -21,3 +30,21 @@ class Customer(Base):
     # Only the hash is stored, so a database leak does not reveal usable keys.
     api_key_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Analysis(Base):
+    __tablename__ = "analyses"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id"), index=True)
+    # The validated company, competitors and priorities.
+    request: Mapped[dict[str, Any]] = mapped_column(JSON)
+    recipient_email: Mapped[str] = mapped_column(String(320))
+    status: Mapped[str] = mapped_column(String(20), default=AnalysisStatus.QUEUED)
+    error: Mapped[str | None] = mapped_column(Text)
+    # The n8n run working on this analysis. Not unique: n8n restarts its numbering
+    # if its data is reset, so old analyses may share an ID with new ones.
+    execution_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    report: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

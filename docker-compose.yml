@@ -1,3 +1,14 @@
+x-n8n: &n8n
+  build: ./n8n
+  image: competitive-analysis-n8n
+  volumes:
+    - n8n_data:/home/node/.n8n
+  networks: [workflow]
+
+x-n8n-env: &n8n-env
+  N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+  N8N_DIAGNOSTICS_ENABLED: "false"
+
 services:
   db:
     image: postgres:17-alpine
@@ -12,17 +23,47 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-    # No published port: only other containers can reach the database.
+    # No published port, and not on n8n's network: only the backend can reach it.
+    networks: [data]
 
   backend:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://app:${POSTGRES_PASSWORD}@db:5432/competitive_analysis
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/competitive-analysis
+      WORKFLOW_SECRET: ${WORKFLOW_SECRET:?set WORKFLOW_SECRET in .env}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
+    networks: [data, workflow]
+
+  # Runs once per start: loads the credential and workflow into n8n, then exits.
+  n8n-setup:
+    <<: *n8n
+    entrypoint: ["sh", "/setup/setup.sh"]
+    environment:
+      <<: *n8n-env
+      WORKFLOW_SECRET: ${WORKFLOW_SECRET}
+
+  n8n:
+    <<: *n8n
+    environment:
+      <<: *n8n-env
+      # Website URLs come from customers, so block requests to private addresses.
+      N8N_SSRF_PROTECTION_ENABLED: "true"
+      N8N_SSRF_ALLOWED_HOSTNAMES: backend
+    ports:
+      - "127.0.0.1:5678:5678"
+    depends_on:
+      n8n-setup:
+        condition: service_completed_successfully
+
+networks:
+  data:
+  workflow:
 
 volumes:
   db_data:
+  n8n_data:

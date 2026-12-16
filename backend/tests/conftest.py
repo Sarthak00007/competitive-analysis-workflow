@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 
 import pytest
@@ -5,6 +6,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
+
+# Settings are read from the environment; tests never contact these services.
+os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["N8N_WEBHOOK_URL"] = "http://n8n.invalid/webhook"
+os.environ["WORKFLOW_SECRET"] = "test-secret-of-at-least-32-characters"
 
 from app.auth import generate_api_key, hash_api_key
 from app.db import Base, get_db
@@ -24,7 +30,8 @@ def db() -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(db: Session) -> Iterator[TestClient]:
+def client(db: Session, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setattr("app.analyses.trigger_workflow", lambda analysis: None)
     app.dependency_overrides[get_db] = lambda: db
     yield TestClient(app)
     app.dependency_overrides.clear()

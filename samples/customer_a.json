@@ -1,0 +1,9 @@
+{
+  "company": { "name": "Basecamp", "website": "https://basecamp.com" },
+  "competitors": [
+    { "name": "Asana", "website": "https://asana.com" },
+    { "name": "Trello", "website": "https://trello.com" }
+  ],
+  "priorities": ["pricing", "features", "positioning"],
+  "recipient_email": "manager-a@example.com"
+}
