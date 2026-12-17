@@ -67,7 +67,7 @@ def test_unreachable_n8n_is_reported(client, customer_a, monkeypatch):
     def fail(analysis):
         raise WorkflowTriggerError("The workflow service is unavailable")
 
-    monkeypatch.setattr("app.analyses.trigger_workflow", fail)
+    monkeypatch.setattr("app.analyses.trigger_analysis", fail)
     response = client.post("/analyses", json=REQUEST, headers=customer_a)
     assert response.status_code == 502
     assert response.json()["status"] == "failed"

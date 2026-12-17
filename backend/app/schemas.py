@@ -40,7 +40,10 @@ def _require_public_website(url: HttpUrl) -> HttpUrl:
 
 
 Website = Annotated[HttpUrl, AfterValidator(_require_public_website)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\r\n]+$"),
+]
 
 
 class Priority(StrEnum):
@@ -82,6 +85,24 @@ class AnalysisCreate(BaseModel):
         return self
 
 
+class DeliveryCreate(BaseModel):
+    # Defaults to the recipient given with the analysis.
+    recipient_email: EmailStr | None = None
+
+
+class DeliveryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    status: str
+    error: str | None
+    sender_email: str
+    recipient_email: str
+    gmail_message_id: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
 class AnalysisOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -91,6 +112,8 @@ class AnalysisOut(BaseModel):
     request: dict[str, Any]
     recipient_email: str
     report: dict[str, Any] | None
+    # Separate from the analysis status: a failed email leaves the report intact.
+    deliveries: list[DeliveryOut]
     created_at: datetime
     finished_at: datetime | None
 

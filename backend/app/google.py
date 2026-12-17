@@ -1,6 +1,8 @@
-"""Calls to Google: OAuth sign-in and token handling."""
+"""Calls to Google: OAuth sign-in, token handling and sending email."""
 
+import base64
 import logging
+from email.message import EmailMessage
 from typing import Any
 from urllib.parse import urlencode
 
@@ -13,6 +15,7 @@ logger = logging.getLogger(__name__)
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 # Permission to send only. The app cannot read the customer's mailbox.
 SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
@@ -98,3 +101,31 @@ def exchange_code(code: str) -> tuple[str, str]:
 
 def revoke(refresh_token: str) -> None:
     _request("POST", REVOKE_URL, data={"token": refresh_token})
+
+
+def send_email(refresh_token: str, message: EmailMessage) -> str:
+    """Send from the account that owns the token. Returns Gmail's message ID."""
+    access_token = _request_token(grant_type="refresh_token", refresh_token=refresh_token)[
+        "access_token"
+    ]
+    try:
+        response = httpx.post(
+            SEND_URL,
+            json={"raw": base64.urlsafe_b64encode(message.as_bytes()).decode()},
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=30,
+        )
+    except httpx.HTTPError as exc:
+        logger.error("Gmail send failed: %s", type(exc).__name__)
+        # Gmail may have accepted the message before the connection broke.
+        raise GoogleError(
+            "Gmail did not confirm the email. Check the Sent folder before trying again."
+        ) from exc
+    if response.status_code == 401:
+        raise AuthorizationExpired("Gmail rejected the authorisation. Connect the account again.")
+    if not response.is_success:
+        is_json = "json" in response.headers.get("content-type", "")
+        detail = response.json().get("error", {}).get("message", "") if is_json else ""
+        logger.error("Gmail refused the email: HTTP %s", response.status_code)
+        raise GoogleError(f"Gmail refused the email (HTTP {response.status_code}). {detail[:300]}")
+    return response.json()["id"]

@@ -339,13 +339,65 @@
       "waitBetweenTries": 1000
     },
     {
+      "id": "delivery-webhook",
+      "name": "Delivery requested",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "report-delivery",
+        "authentication": "jwtAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "report-delivery",
+      "credentials": {
+        "jwtAuth": {
+          "id": "webhookToken0001",
+          "name": "Webhook token check"
+        }
+      }
+    },
+    {
+      "id": "send-email",
+      "name": "Ask backend to send email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        220
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/internal/deliveries/{{ $json.body.delivery_id }}/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "workflowSecret01",
+          "name": "Workflow secret"
+        }
+      }
+    },
+    {
       "id": "error-trigger",
       "name": "Any step failed",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
       "position": [
         0,
-        240
+        440
       ],
       "parameters": {}
     },
@@ -356,7 +408,7 @@
       "typeVersion": 4.2,
       "position": [
         220,
-        240
+        440
       ],
       "parameters": {
         "method": "POST",
@@ -504,6 +556,17 @@
         [
           {
             "node": "Send result to backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery requested": {
+      "main": [
+        [
+          {
+            "node": "Ask backend to send email",
             "type": "main",
             "index": 0
           }

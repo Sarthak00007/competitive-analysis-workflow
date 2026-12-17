@@ -15,7 +15,7 @@ def test_n8n_receives_only_what_it_needs(client, db, customer_a, monkeypatch):
 
     monkeypatch.setattr(n8n.httpx, "post", post)
     submit(client, customer_a)
-    n8n.trigger_workflow(db.query(Analysis).one())
+    n8n.trigger_analysis(db.query(Analysis).one())
 
     body, headers = calls[0]
     assert set(body) == {"analysis_id", "company", "competitors", "priorities"}

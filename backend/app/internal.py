@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
+from app.deliveries import send_delivery
 from app.models import Analysis, AnalysisStatus, utcnow
 from app.report import ReportError, build_report
 from app.schemas import CompletedEvent, ExecutionFailure, WorkflowEvent
@@ -89,3 +90,12 @@ def record_failure(execution_id: str, failure: ExecutionFailure, db: Db) -> None
     analysis.error = failure.error[:500]
     analysis.finished_at = utcnow()
     db.commit()
+
+
+@router.post("/deliveries/{delivery_id}/send")
+def send(delivery_id: uuid.UUID, db: Db) -> dict[str, str]:
+    """n8n passes only the delivery ID. Sender, recipient and report come from the database."""
+    delivery = send_delivery(db, delivery_id)
+    if delivery is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Delivery not found")
+    return {"status": delivery.status}

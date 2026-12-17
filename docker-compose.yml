@@ -30,7 +30,7 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://app:${POSTGRES_PASSWORD}@db:5432/competitive_analysis
-      N8N_WEBHOOK_URL: http://n8n:5678/webhook/competitive-analysis
+      N8N_WEBHOOK_BASE_URL: http://n8n:5678/webhook
       WORKFLOW_SECRET: ${WORKFLOW_SECRET:?set WORKFLOW_SECRET in .env}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?set TOKEN_ENCRYPTION_KEY in .env}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

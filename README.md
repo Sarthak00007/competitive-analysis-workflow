@@ -100,6 +100,28 @@ account and allow sending. Then repeat with Customer B's key and account.
 While the Google app is in Testing, Google shows an "unverified app" warning, and
 each connection expires after 7 days. The customer then connects again.
 
+## Email a report
+
+```bash
+curl -X POST -H "Authorization: Bearer $CUSTOMER_A_KEY" \
+  http://localhost:8000/analyses/<id>/deliveries
+```
+
+This sends to the analysis's `recipient_email`. To use another address, add a
+JSON body: `{"recipient_email": "someone@example.com"}`. The sender is always the
+customer's connected account and cannot be chosen in the request.
+
+`GET /analyses/<id>` shows `deliveries` separately from the analysis `status`, so
+a completed report with a failed email looks like this:
+
+```json
+{"status": "completed", "deliveries": [{"status": "failed", "error": "Gmail authorisation has expired..."}]}
+```
+
+A delivery is `queued`, `sending`, `sent` or `failed`. `sent` means Gmail accepted
+the message and returned a message ID. A later bounce arrives in the sender's
+inbox, which the app cannot read.
+
 ## Tests
 
 ```bash

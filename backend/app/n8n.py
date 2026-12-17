@@ -2,12 +2,13 @@
 
 import logging
 from datetime import timedelta
+from typing import Any
 
 import httpx
 import jwt
 
 from app.config import get_settings
-from app.models import Analysis, utcnow
+from app.models import Analysis, Delivery, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -26,16 +27,25 @@ def _create_token() -> str:
     return jwt.encode({"exp": utcnow() + timedelta(minutes=1)}, secret, algorithm="HS256")
 
 
-def trigger_workflow(analysis: Analysis) -> None:
-    """Start the workflow. It reports progress later through /internal.
+def trigger_analysis(analysis: Analysis) -> None:
+    """Start the research. n8n reports progress later through /internal.
 
     Only what the research needs is sent: no customer ID, recipient or secret.
     """
+    _call_webhook("competitive-analysis", {"analysis_id": str(analysis.id), **analysis.request})
+
+
+def trigger_delivery(delivery: Delivery) -> None:
+    """Start a delivery. n8n never sees the sender, recipient or any token."""
+    _call_webhook("report-delivery", {"delivery_id": str(delivery.id)})
+
+
+def _call_webhook(path: str, payload: dict[str, Any]) -> None:
     settings = get_settings()
     try:
         response = httpx.post(
-            settings.n8n_webhook_url,
-            json={"analysis_id": str(analysis.id), **analysis.request},
+            f"{settings.n8n_webhook_base_url}/{path}",
+            json=payload,
             headers={"Authorization": f"Bearer {_create_token()}"},
             timeout=10,
         )

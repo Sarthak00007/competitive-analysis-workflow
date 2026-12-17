@@ -12,8 +12,15 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentCustomer
 from app.config import get_settings
 from app.db import get_db
-from app.models import Analysis, AnalysisStatus, Customer, utcnow
-from app.n8n import WorkflowTriggerError, trigger_workflow
+from app.models import (
+    Analysis,
+    AnalysisStatus,
+    Customer,
+    Delivery,
+    DeliveryStatus,
+    utcnow,
+)
+from app.n8n import WorkflowTriggerError, trigger_analysis
 from app.report import render_html
 from app.schemas import AnalysisCreate, AnalysisOut
 
@@ -21,9 +28,10 @@ router = APIRouter(prefix="/analyses", tags=["analyses"])
 Db = Annotated[Session, Depends(get_db)]
 
 
-def fail_timed_out_analyses(db: Session, customer: Customer) -> None:
+def fail_timed_out_work(db: Session, customer: Customer) -> None:
     """Fail runs that never reported back, for example because n8n crashed."""
-    minutes = get_settings().analysis_timeout_minutes
+    settings = get_settings()
+    minutes = settings.analysis_timeout_minutes
     db.execute(
         update(Analysis)
         .where(
@@ -37,6 +45,20 @@ def fail_timed_out_analyses(db: Session, customer: Customer) -> None:
             finished_at=utcnow(),
         )
     )
+    own_analyses = select(Analysis.id).where(Analysis.customer_id == customer.id)
+    db.execute(
+        update(Delivery)
+        .where(
+            Delivery.analysis_id.in_(own_analyses),
+            Delivery.status.in_([DeliveryStatus.QUEUED, DeliveryStatus.SENDING]),
+            Delivery.created_at < utcnow() - timedelta(minutes=settings.delivery_timeout_minutes),
+        )
+        .values(
+            status=DeliveryStatus.FAILED,
+            error="Sending was not confirmed. Check the Sent folder before trying again.",
+            finished_at=utcnow(),
+        )
+    )
     db.commit()
 
 
@@ -46,7 +68,7 @@ def get_own_analysis(analysis_id: uuid.UUID, customer: CurrentCustomer, db: Db) 
     Someone else's analysis gives the same 404 as a missing one, so a caller
     cannot discover which IDs exist.
     """
-    fail_timed_out_analyses(db, customer)
+    fail_timed_out_work(db, customer)
     analysis = db.scalar(
         select(Analysis).where(Analysis.id == analysis_id, Analysis.customer_id == customer.id)
     )
@@ -77,7 +99,7 @@ def submit_analysis(
     db.commit()
 
     try:
-        trigger_workflow(analysis)
+        trigger_analysis(analysis)
     except WorkflowTriggerError as exc:
         analysis.status = AnalysisStatus.FAILED
         analysis.error = str(exc)
@@ -89,7 +111,7 @@ def submit_analysis(
 
 @router.get("", response_model=list[AnalysisOut])
 def list_analyses(customer: CurrentCustomer, db: Db) -> list[Analysis]:
-    fail_timed_out_analyses(db, customer)
+    fail_timed_out_work(db, customer)
     query = select(Analysis).where(Analysis.customer_id == customer.id)
     return list(db.scalars(query.order_by(Analysis.created_at.desc())))
 

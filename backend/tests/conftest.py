@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 
 # Settings are read from the environment; tests never contact these services.
 os.environ["DATABASE_URL"] = "sqlite://"
-os.environ["N8N_WEBHOOK_URL"] = "http://n8n.invalid/webhook"
+os.environ["N8N_WEBHOOK_BASE_URL"] = "http://n8n.invalid/webhook"
 os.environ["WORKFLOW_SECRET"] = "test-secret-of-at-least-32-characters"
 os.environ["TOKEN_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
 os.environ["GOOGLE_CLIENT_ID"] = "test-client"
@@ -35,7 +35,8 @@ def db() -> Iterator[Session]:
 
 @pytest.fixture
 def client(db: Session, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    monkeypatch.setattr("app.analyses.trigger_workflow", lambda analysis: None)
+    monkeypatch.setattr("app.analyses.trigger_analysis", lambda analysis: None)
+    monkeypatch.setattr("app.deliveries.trigger_delivery", lambda delivery: None)
     app.dependency_overrides[get_db] = lambda: db
     yield TestClient(app)
     app.dependency_overrides.clear()
