@@ -17,6 +17,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.report import AiAnalysis, Source
+
 
 def _require_public_website(url: HttpUrl) -> HttpUrl:
     """Reject addresses that could point the workflow at internal services.
@@ -101,7 +103,10 @@ class RunningEvent(BaseModel):
 class CompletedEvent(BaseModel):
     status: Literal["completed"]
     execution_id: str = Field(min_length=1, max_length=64)
-    report: dict[str, Any]
+    model: str
+    analysis: AiAnalysis
+    sources: list[Source]
+    limitations: list[str]
 
 
 WorkflowEvent = Annotated[RunningEvent | CompletedEvent, Field(discriminator="status")]

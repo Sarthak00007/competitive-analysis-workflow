@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -13,6 +14,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import Analysis, AnalysisStatus, Customer, utcnow
 from app.n8n import WorkflowTriggerError, trigger_workflow
+from app.report import render_html
 from app.schemas import AnalysisCreate, AnalysisOut
 
 router = APIRouter(prefix="/analyses", tags=["analyses"])
@@ -95,3 +97,11 @@ def list_analyses(customer: CurrentCustomer, db: Db) -> list[Analysis]:
 @router.get("/{analysis_id}", response_model=AnalysisOut)
 def get_analysis(analysis: OwnAnalysis) -> Analysis:
     return analysis
+
+
+@router.get("/{analysis_id}/report", response_class=HTMLResponse)
+def get_report(analysis: OwnAnalysis) -> HTMLResponse:
+    """The readable report. The same data is in GET /analyses/{id} as JSON."""
+    if analysis.report is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"No report: analysis is {analysis.status}")
+    return HTMLResponse(render_html(analysis.report))

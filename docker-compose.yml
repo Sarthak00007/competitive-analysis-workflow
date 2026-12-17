@@ -46,6 +46,7 @@ services:
     environment:
       <<: *n8n-env
       WORKFLOW_SECRET: ${WORKFLOW_SECRET}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?set GEMINI_API_KEY in .env}
 
   n8n:
     <<: *n8n
@@ -54,6 +55,8 @@ services:
       # Website URLs come from customers, so block requests to private addresses.
       N8N_SSRF_PROTECTION_ENABLED: "true"
       N8N_SSRF_ALLOWED_HOSTNAMES: backend
+      # The only Node module that Code nodes may load. They use it to parse links.
+      NODE_FUNCTION_ALLOW_BUILTIN: url
     ports:
       - "127.0.0.1:5678:5678"
     depends_on:

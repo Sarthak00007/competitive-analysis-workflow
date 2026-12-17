@@ -46,13 +46,27 @@ curl -H "Authorization: Bearer $CUSTOMER_A_KEY" http://localhost:8000/analyses/<
 | `queued` | The request is saved |
 | `running` | n8n calls back to say it has started |
 | `completed` | n8n calls back with the report |
-| `failed` | n8n is unreachable, a step fails, or no result arrives in 10 minutes |
+| `failed` | n8n is unreachable, a step fails, or no result arrives in 15 minutes |
 
 The backend receives callbacks rather than polling n8n, so it needs no n8n API
 key and status changes appear immediately. The timeout covers lost callbacks.
 
-The research steps are not built yet, so every analysis currently ends as
-`failed` with "Research steps are not implemented yet".
+When it is complete, `GET /analyses/<id>` includes the report as JSON, and this
+returns the readable version:
+
+```bash
+curl -H "Authorization: Bearer $CUSTOMER_A_KEY" \
+  http://localhost:8000/analyses/<id>/report -o report.html
+```
+
+### How a report is made
+
+1. n8n reads each company's `robots.txt`, homepage and up to four more public
+   pages (pricing, features, customers, about).
+2. Gemini returns structured JSON. Each fact must name a source and include a
+   quote copied from it.
+3. The backend checks every quote and number against the page text, and removes
+   facts that do not match. Empty areas are shown as "Unavailable".
 
 ## Tests
 

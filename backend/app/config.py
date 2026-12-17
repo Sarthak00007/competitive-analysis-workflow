@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     # SecretStr keeps the value out of logs and error messages.
     workflow_secret: SecretStr
     # An analysis with no result after this long is marked as failed.
-    analysis_timeout_minutes: int = 10
+    analysis_timeout_minutes: int = 15
 
 
 @lru_cache

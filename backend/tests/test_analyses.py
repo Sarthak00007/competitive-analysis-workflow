@@ -6,6 +6,7 @@ import pytest
 
 from app.models import Analysis, utcnow
 from app.n8n import WorkflowTriggerError
+from tests.samples import completed_event
 
 REQUEST = {
     "company": {"name": "Basecamp", "website": "https://basecamp.com"},
@@ -43,12 +44,12 @@ def test_queued_running_completed(client, customer_a):
     assert send_event(client, analysis_id, status="running", execution_id="1").status_code == 204
     assert get(client, analysis_id, customer_a)["status"] == "running"
 
-    event = {"status": "completed", "execution_id": "1", "report": {"summary": "ok"}}
+    event = completed_event("1")
     assert send_event(client, analysis_id, **event).status_code == 204
     assert send_event(client, analysis_id, **event).status_code == 204  # A retry is harmless.
     result = get(client, analysis_id, customer_a)
     assert result["status"] == "completed"
-    assert result["report"] == {"summary": "ok"}
+    assert result["report"]["companies"][1]["name"] == "Asana"
 
 
 def test_failed_execution_is_reported(client, customer_a):
@@ -58,7 +59,7 @@ def test_failed_execution_is_reported(client, customer_a):
 
     result = get(client, analysis_id, customer_a)
     assert (result["status"], result["error"]) == ("failed", "LLM down")
-    late = send_event(client, analysis_id, status="completed", execution_id="1", report={})
+    late = send_event(client, analysis_id, **completed_event("1"))
     assert late.status_code == 409
 
 
@@ -84,14 +85,14 @@ def test_execution_cannot_complete_another_analysis(client, customer_a, customer
     a_id, b_id = submit(client, customer_a), submit(client, customer_b)
     send_event(client, a_id, status="running", execution_id="1")
     send_event(client, b_id, status="running", execution_id="2")
-    wrong = send_event(client, b_id, status="completed", execution_id="1", report={})
+    wrong = send_event(client, b_id, **completed_event("1"))
     assert wrong.status_code == 409
 
 
 def test_reused_execution_id_does_not_change_old_analyses(client, customer_a):
     old_id, new_id = submit(client, customer_a), submit(client, customer_a)
     send_event(client, old_id, status="running", execution_id="1")
-    send_event(client, old_id, status="completed", execution_id="1", report={})
+    send_event(client, old_id, **completed_event("1"))
     send_event(client, new_id, status="running", execution_id="1")
     client.post("/internal/executions/1/failed", json={"error": "boom"}, headers=SECRET)
     assert get(client, old_id, customer_a)["status"] == "completed"

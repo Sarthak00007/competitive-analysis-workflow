@@ -19,23 +19,24 @@ if [ ! -f "$marker" ]; then
   touch "$marker"
 fi
 
-credential=$(mktemp)
-trap 'rm -f "$credential"' EXIT
+credentials=$(mktemp)
+trap 'rm -f "$credentials"' EXIT
 
 node -e '
-  console.log(JSON.stringify([{
-    id: "workflowSecret01",
-    name: "Workflow secret",
-    type: "httpHeaderAuth",
-    data: { name: "X-Workflow-Secret", value: process.env.WORKFLOW_SECRET },
-  }, {
-    id: "webhookToken0001",
-    name: "Webhook token check",
-    type: "jwtAuth",
-    data: { keyType: "passphrase", secret: process.env.WORKFLOW_SECRET, algorithm: "HS256" },
-  }]));
-' > "$credential"
+  const header = (id, name, header, value) =>
+    ({ id, name, type: "httpHeaderAuth", data: { name: header, value } });
+  console.log(JSON.stringify([
+    header("workflowSecret01", "Workflow secret", "X-Workflow-Secret", process.env.WORKFLOW_SECRET),
+    header("geminiApiKey0001", "Gemini API key", "x-goog-api-key", process.env.GEMINI_API_KEY),
+    {
+      id: "webhookToken0001",
+      name: "Webhook token check",
+      type: "jwtAuth",
+      data: { keyType: "passphrase", secret: process.env.WORKFLOW_SECRET, algorithm: "HS256" },
+    },
+  ]));
+' > "$credentials"
 
-n8n import:credentials --input="$credential"
+n8n import:credentials --input="$credentials"
 n8n import:workflow --input=/setup/competitive-analysis.json
 n8n publish:workflow --id=competitiveAnal1

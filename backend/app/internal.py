@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import Analysis, AnalysisStatus, utcnow
+from app.report import ReportError, build_report
 from app.schemas import CompletedEvent, ExecutionFailure, WorkflowEvent
 
 
@@ -54,9 +55,24 @@ def record_event(analysis_id: uuid.UUID, event: WorkflowEvent, db: Db) -> None:
     analysis.status = event.status
     analysis.execution_id = event.execution_id
     if isinstance(event, CompletedEvent):
-        analysis.report = event.report
-        analysis.finished_at = utcnow()
+        _finish(analysis, event)
     db.commit()
+
+
+def _finish(analysis: Analysis, event: CompletedEvent) -> None:
+    analysis.finished_at = utcnow()
+    try:
+        analysis.report = build_report(
+            request=analysis.request,
+            analysis=event.analysis,
+            sources=event.sources,
+            limitations=event.limitations,
+            model=event.model,
+            generated_at=analysis.finished_at,
+        )
+    except ReportError as exc:
+        analysis.status = AnalysisStatus.FAILED
+        analysis.error = str(exc)
 
 
 @router.post("/executions/{execution_id}/failed", status_code=status.HTTP_204_NO_CONTENT)

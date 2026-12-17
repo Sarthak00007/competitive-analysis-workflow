@@ -1,0 +1,112 @@
+{% macro refs(source_ids) %}
+{% for id in source_ids %}{% if sources[id].url %}<a href="{{ sources[id].url }}">[{{ id }}]</a>{% else %}[{{ id }}]{% endif %}{% endfor %}
+{% endmacro %}
+{% macro points(items, empty="Nothing identified from the available sources.") %}
+{% if items %}
+<ul>
+{% for item in items %}
+  <li>{{ item.text }} {{ refs(item.source_ids) }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="muted">{{ empty }}</p>
+{% endif %}
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Competitive analysis: {{ report.companies[0].name }}</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; color: #1f2933; line-height: 1.5; max-width: 960px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 26px; margin-bottom: 4px; }
+  h2 { font-size: 20px; margin-top: 32px; border-bottom: 1px solid #cbd2d9; padding-bottom: 4px; }
+  h3 { font-size: 16px; margin-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #cbd2d9; padding: 8px; text-align: left; vertical-align: top; }
+  th { background: #f0f4f8; }
+  ul, ol { padding-left: 20px; margin: 4px 0; }
+  a { color: #0b5cad; }
+  .muted { color: #616e7c; }
+</style>
+</head>
+<body>
+<h1>Competitive analysis: {{ report.companies[0].name }}</h1>
+<p class="muted">Compared with {{ report.companies[1].name }} and {{ report.companies[2].name }} · {{ report.generated_at[:10] }}</p>
+<p><strong>How to read this report:</strong> the comparison table contains facts, each matched to a quote on the linked page. All other sections are AI-generated interpretation, with links to the sources they draw on.</p>
+
+<h2>Executive summary</h2>
+{{ points(report.executive_summary) }}
+
+<h2>Comparison (sourced facts)</h2>
+<table>
+<tr><th>Area</th>{% for company in report.companies %}<th>{{ company.name }}</th>{% endfor %}</tr>
+{% for key, label in dimensions.items() %}
+<tr>
+  <th>{{ label }}</th>
+  {% for company in report.companies %}
+  <td>
+    {% if company.facts[key] %}
+    <ul>{% for fact in company.facts[key] %}<li><span title="{{ fact.quote }}">{{ fact.claim }}</span> {{ refs([fact.source_id]) }}</li>{% endfor %}</ul>
+    {% else %}
+    <span class="muted">Unavailable: not verified in the sources</span>
+    {% endif %}
+  </td>
+  {% endfor %}
+</tr>
+{% endfor %}
+</table>
+
+<h2>Company profiles (interpretation)</h2>
+{% for company in report.companies %}
+<h3>{{ company.name }}</h3>
+{% if company.overview %}
+<p>{{ company.overview.text }} {{ refs(company.overview.source_ids) }}</p>
+{% else %}
+<p class="muted">Unavailable.</p>
+{% endif %}
+<p><strong>Strengths</strong></p>
+{{ points(company.strengths) }}
+<p><strong>Weaknesses</strong></p>
+{{ points(company.weaknesses) }}
+{% endfor %}
+
+<h2>Key differentiators (interpretation)</h2>
+{{ points(report.key_differentiators) }}
+<h3>Similarities</h3>
+{{ points(report.similarities) }}
+
+<h2>Opportunities and threats (interpretation)</h2>
+<h3>Market gaps</h3>
+{{ points(report.market_gaps) }}
+<h3>Opportunities</h3>
+{{ points(report.opportunities) }}
+<h3>Threats</h3>
+{{ points(report.threats) }}
+
+<h2>Prioritised recommendations (interpretation)</h2>
+<ol>
+{% for item in report.recommendations %}
+  <li><strong>{{ item.priority | capitalize }}: {{ item.action }}</strong><br>{{ item.rationale }} {{ refs(item.source_ids) }}</li>
+{% endfor %}
+</ol>
+
+<h2>Sources</h2>
+<ul>
+{% for source in report.sources %}
+  <li>[{{ source.id }}] {% if source.url %}<a href="{{ source.url }}">{{ source.title }}</a>{% else %}{{ source.title }}{% endif %} <span class="muted">(read {{ source.retrieved_at[:10] }})</span></li>
+{% endfor %}
+</ul>
+
+<h2>Limitations</h2>
+<ul>
+{% for limitation in report.limitations %}
+  <li>{{ limitation }}</li>
+{% endfor %}
+  <li>Only a few public pages per company were read, so a missing fact does not mean a missing feature.</li>
+  <li>{{ report.unsupported_statements_removed }} AI statement(s) were removed because the sources did not support them.</li>
+  <li>Written by {{ report.model }}. Check important facts at the source before acting on them.</li>
+</ul>
+</body>
+</html>
