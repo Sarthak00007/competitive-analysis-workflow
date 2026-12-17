@@ -1,7 +1,10 @@
 # Competitive Analysis Workflow
 
 A proof of concept that compares a company with two competitors, using a FastAPI
-backend, PostgreSQL, n8n and an LLM. Work in progress.
+backend, PostgreSQL, n8n and Gemini. Each report is emailed from the customer's own
+Gmail account.
+
+See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for the design and its limits.
 
 ## Setup
 
@@ -9,6 +12,7 @@ Requires Docker Desktop.
 
 ```bash
 cp .env.example .env        # then fill in each value as described in the file
+                            # (the Google values can wait until "Connect Gmail")
 docker compose up -d --build   # the first start takes a minute or two
 curl http://localhost:8000/health
 ```
@@ -121,6 +125,23 @@ a completed report with a failed email looks like this:
 A delivery is `queued`, `sending`, `sent` or `failed`. `sent` means Gmail accepted
 the message and returned a message ID. A later bounce arrives in the sender's
 inbox, which the app cannot read.
+
+## Demo
+
+Create Customer A and Customer B, connect a Gmail account to each, then run:
+
+```bash
+export CUSTOMER_A_KEY=... CUSTOMER_B_KEY=...
+export RECIPIENT_A=... RECIPIENT_B=...     # inboxes you control
+python3 demo.py
+```
+
+The script runs both analyses, saves the reports to `demo_output/`, emails them,
+shows that A cannot reach B's data, and shows a failed analysis.
+
+To see a failed email after a completed analysis, remove the app's access at
+https://myaccount.google.com/connections and request a delivery. To see n8n being
+unavailable, run `docker compose stop n8n` and submit an analysis.
 
 ## Tests
 
