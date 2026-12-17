@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app import analyses, internal, models
+from app import analyses, email_connection, internal, models
 from app.auth import CurrentCustomer
 from app.db import get_db, get_engine
 
@@ -24,6 +24,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Competitive Analysis API", lifespan=lifespan)
 app.include_router(analyses.router)
+app.include_router(email_connection.router)
 app.include_router(internal.router)
 
 

@@ -48,3 +48,27 @@ class Analysis(Base):
     report: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EmailConnection(Base):
+    """The one Gmail account a customer sends from."""
+
+    __tablename__ = "email_connections"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Unique both ways: one account per customer, and no account shared by two customers.
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id"), unique=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    refresh_token_encrypted: Mapped[str] = mapped_column(Text)
+    needs_reconnect: Mapped[bool] = mapped_column(default=False)
+    connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class OAuthState(Base):
+    """Remembers which customer started a Google sign-in."""
+
+    __tablename__ = "oauth_states"
+
+    state_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

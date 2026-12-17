@@ -2,6 +2,7 @@ import os
 from collections.abc import Iterator
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -11,6 +12,9 @@ from sqlalchemy.pool import StaticPool
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["N8N_WEBHOOK_URL"] = "http://n8n.invalid/webhook"
 os.environ["WORKFLOW_SECRET"] = "test-secret-of-at-least-32-characters"
+os.environ["TOKEN_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
+os.environ["GOOGLE_CLIENT_ID"] = "test-client"
+os.environ["GOOGLE_CLIENT_SECRET"] = "test-client-secret"
 
 from app.auth import generate_api_key, hash_api_key
 from app.db import Base, get_db

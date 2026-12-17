@@ -8,4 +8,5 @@ COPY app ./app
 RUN useradd --system appuser
 USER appuser
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# The access log would record Google's one-time sign-in codes, which arrive in the URL.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

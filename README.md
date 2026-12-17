@@ -68,6 +68,38 @@ curl -H "Authorization: Bearer $CUSTOMER_A_KEY" \
 3. The backend checks every quote and number against the page text, and removes
    facts that do not match. Empty areas are shown as "Unavailable".
 
+## Connect Gmail
+
+Each customer connects their own Gmail account through Google sign-in. The app
+asks only for permission to send, so it cannot read mail.
+
+### One-time Google setup
+
+1. Create a project at https://console.cloud.google.com and enable the
+   **Gmail API**.
+2. Open **Google Auth Platform**. Set the audience to **External** and leave the
+   publishing status as **Testing**.
+3. Under **Audience**, add both Gmail sender accounts as **test users**.
+4. Under **Data Access**, add the scope
+   `https://www.googleapis.com/auth/gmail.send`.
+5. Under **Clients**, create a **Web application** client with this redirect URI:
+   `http://localhost:8000/oauth/google/callback`
+6. Put the client ID and secret in `.env`, then run `docker compose up -d`.
+
+### Connect each customer
+
+```bash
+curl -X POST -H "Authorization: Bearer $CUSTOMER_A_KEY" \
+  http://localhost:8000/email-connection/google
+```
+
+Open the returned `authorization_url` in a browser, choose that customer's Gmail
+account and allow sending. Then repeat with Customer B's key and account.
+`GET /email-connection` shows the connected address, and `DELETE` removes it.
+
+While the Google app is in Testing, Google shows an "unverified app" warning, and
+each connection expires after 7 days. The customer then connects again.
+
 ## Tests
 
 ```bash
